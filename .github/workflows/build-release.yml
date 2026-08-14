@@ -1,0 +1,43 @@
+name: Build Release Artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build native executable
+        run: |
+          dotnet restore CloudflareCachePurge.sln
+          dotnet publish .\Windows-Native\CloudflareCachePurgeNative.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+
+      - name: Build Python executable
+        working-directory: Python-Version
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          pyinstaller --onefile --windowed --name CloudflareCachePurge app.py
+
+      - name: Upload native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CloudflareCachePurgeNative-win-x64
+          path: Windows-Native\bin\Release\net8.0-windows\win-x64\publish\CloudflareCachePurgeNative.exe
+
+      - name: Upload Python artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CloudflareCachePurge-Python-win-x64
+          path: Python-Version\dist\CloudflareCachePurge.exe
